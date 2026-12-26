@@ -66,17 +66,19 @@ estfun.glmrob <- function(x, ...) {
 
   ### change names of returned objects to what they were in original robustbase
   ### code
-  ni <- x$ni
+  ni <- stats::napredict(x$na.action, x$ni)
   tcc <- x$tcc
-  eta <- x$linear.predictors
+  eta <- stats::napredict(x$na.action, x$linear.predictors)
   phi <- x$dispersion
-  mu <- x$fitted.values
+  mu <- stats::napredict(x$na.action, x$fitted.values)
 
   ### get V(mu)
-  rr <- x$y-mu
+  y <- stats::naresid(x$na.action, x$y)
+  resids <- stats::naresid(x$na.action, x$residuals)
+  rr <- y - mu
   sni <- sqrt(ni)
-  sVF <- sni*rr/x$residuals ## 164 (inverted)
-  sV <- sVF*sqrt(x$dispersion) #168
+  sVF <- sni * rr / resids ## 164 (inverted)
+  sV <- sVF * sqrt(x$dispersion) #168
   Vmu <- sVF^2 ## 163 (inverted)
 
 
@@ -86,14 +88,18 @@ estfun.glmrob <- function(x, ...) {
   H <- floor(mu*ni - tcc* sni*sV)
 
   eval(Epsi.init)
-  residPS <- x$residual/sqrt(phi) # scaled Pearson residuals (169)
+  residPS <- resids / sqrt(phi) # scaled Pearson residuals (169)
   cpsi <- pmax.int(-tcc,pmin.int(residPS,tcc))-eval(Epsi) ## 210
 
   ### dPsi/dBeta=dPsi/d eta d eta/d Beta=dPsi/d eta X
   dmu.deta <- family(x)$mu.eta(eta)
-  X <- model.matrix(x)
+  X <- stats::naresid(x$na.action, model.matrix(x))
+  w.x <- stats::napredict(x$na.action, x$w.x)
 
-  cpsi*x$w.x*sni/sV*dmu.deta*X
+  rval <- cpsi * w.x * sni / sV * dmu.deta * X
+  attr(rval, "assign") <- NULL
+  attr(rval, "contrasts") <- NULL
+  rval
 }
 
 ##' @title Extract bread matrix from an \code{lmrob()} fit
